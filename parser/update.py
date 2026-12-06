@@ -2,6 +2,7 @@
 """Resolve configured public/authorized live sources and publish static API files."""
 from __future__ import annotations
 import hashlib, json, os, re, sys, time
+import urllib.parse  # 【新增】用于解密 URL 参数
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -82,36 +83,47 @@ def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            # 创建上下文，设置常见的浏览器参数
             context = browser.new_context(
                 user_agent=HEADERS["User-Agent"],
                 viewport={"width": 1920, "height": 1080}
             )
             page = context.new_page()
             
-            # 核心：监听响应，抓取所有 .m3u8 结尾的请求
+            # 【核心升级】监听响应，如果是统计接口，直接从中解密提取真链接！
             def handle_response(response):
-                # 【修改点1】排除 p.data.cctv.com 这个统计上报接口
-                if ".m3u8" in response.url and "p.data.cctv.com" not in response.url:
-                    print(f"[DEBUG] Intercepted valid m3u8: {response.url[:100]}...")
-                    m3u8_urls.append(response.url)
+                url = response.url
+                if ".m3u8" in url:
+                    if "p.data.cctv.com" in url:
+                        # 提取 gokey 参数里的 streamUrl
+                        parsed = urllib.parse.urlparse(url)
+                        query_params = urllib.parse.parse_qs(parsed.query)
+                        gokey = query_params.get('gokey', [''])[0]
+                        if gokey:
+                            # gokey 是 URL 编码过的，先解码，再当作普通 URL 参数解析
+                            decoded_gokey = urllib.parse.unquote(gokey)
+                            gokey_dict = urllib.parse.parse_qs(decoded_gokey)
+                            real_url = gokey_dict.get('streamUrl', [None])[0]
+                            if real_url and ".m3u8" in real_url:
+                                print(f"[DEBUG] Extracted real URL from p.data: {real_url[:100]}...")
+                                m3u8_urls.append(real_url)
+                    else:
+                        print(f"[DEBUG] Intercepted valid m3u8: {url[:100]}...")
+                        m3u8_urls.append(url)
 
             page.on("response", handle_response)
             
-            # 把 networkidle 改成 domcontentloaded，最多等 15 秒
             try:
                 page.goto(page_url, wait_until="domcontentloaded", timeout=15000)
             except Exception as e:
                 print(f"[DEBUG] Page goto timeout, but continuing...")
                 
-            # 给播放器 5 秒钟的时间去发起 m3u8 请求
-            page.wait_for_timeout(5000)
+            # 【修改点】多等 3 秒（总共等 8 秒），给加载慢的频道一点机会
+            page.wait_for_timeout(8000)
             
     except Exception as exc:
         print(f"[DEBUG] Playwright error: {exc}")
         return None, f"Playwright error: {str(exc)[:120]}"
     finally:
-        # 极其重要：无论成功失败，必须关闭浏览器释放内存
         if browser:
             try:
                 browser.close()
@@ -123,7 +135,7 @@ def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
     print(f"[DEBUG] Total intercepted valid m3u8 URLs: {len(m3u8_urls)}")
     
     if m3u8_urls:
-        # 【修改点2】优先挑选包含 index.m3u8 或 main.m3u8 的纯净视频流主播放列表
+        # 优先挑选包含 index.m3u8 或 main.m3u8 的纯净视频流主播放列表
         for url in m3u8_urls:
             if "index.m3u8" in url or "main.m3u8" in url:
                 return url, "ok"
