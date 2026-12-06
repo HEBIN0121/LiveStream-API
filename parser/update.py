@@ -91,14 +91,14 @@ def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
             
             # 核心：监听响应，抓取所有 .m3u8 结尾的请求
             def handle_response(response):
-                if ".m3u8" in response.url:
-                    # 截断打印，防止控制台被长链接撑爆
-                    print(f"[DEBUG] Intercepted m3u8: {response.url[:100]}...")
+                # 【修改点1】排除 p.data.cctv.com 这个统计上报接口
+                if ".m3u8" in response.url and "p.data.cctv.com" not in response.url:
+                    print(f"[DEBUG] Intercepted valid m3u8: {response.url[:100]}...")
                     m3u8_urls.append(response.url)
 
             page.on("response", handle_response)
             
-            # 【修改点1】把 networkidle 改成 domcontentloaded，最多等 15 秒
+            # 把 networkidle 改成 domcontentloaded，最多等 15 秒
             try:
                 page.goto(page_url, wait_until="domcontentloaded", timeout=15000)
             except Exception as e:
@@ -111,7 +111,7 @@ def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
         print(f"[DEBUG] Playwright error: {exc}")
         return None, f"Playwright error: {str(exc)[:120]}"
     finally:
-        # 【修改点2】极其重要：无论成功失败，必须关闭浏览器释放内存
+        # 极其重要：无论成功失败，必须关闭浏览器释放内存
         if browser:
             try:
                 browser.close()
@@ -120,18 +120,17 @@ def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
 
     # 去重
     m3u8_urls = list(dict.fromkeys(m3u8_urls))
-    print(f"[DEBUG] Total intercepted m3u8 URLs: {len(m3u8_urls)}")
+    print(f"[DEBUG] Total intercepted valid m3u8 URLs: {len(m3u8_urls)}")
     
-    # 【修改点3】Playwright 拦截到的，直接返回，不做二次请求以防 403
     if m3u8_urls:
-        # 优先挑选包含 index.m3u8 的主播放列表
+        # 【修改点2】优先挑选包含 index.m3u8 或 main.m3u8 的纯净视频流主播放列表
         for url in m3u8_urls:
-            if "index.m3u8" in url or "cctv" in url:
+            if "index.m3u8" in url or "main.m3u8" in url:
                 return url, "ok"
         # 如果没找到，随便返回第一个拦截到的
         return m3u8_urls[0], "ok"
             
-    return None, "Playwright found no m3u8 requests"
+    return None, "Playwright found no valid m3u8 requests"
 
 
 def parse_m3u(text: str, base_url: str) -> list[dict]:
