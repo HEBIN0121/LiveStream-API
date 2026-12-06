@@ -4,8 +4,8 @@
   "group": "央视",
   "type": "m3u8",
   "url": "https://ldncctvwbcdks.v.kcdnvip.com/ldncctvwbcd/cdrmldcctv13_1/index.m3u8?BR=ud&region=shanghai",
-  "status": "ok",
-  "source_page": null,
-  "updated_at": "2026-12-06T15:21:23+00:00",
-  "message": "ok"
+  "status": "stale",
+  "source_page": "https://tv.cctv.com/live/cctv13/m/index.shtml",
+  "updated_at": "2026-12-06T15:22:40+00:00",
+  "message": "no validated HLS URL; PID(s)=0, player script(s)=2"
 }
