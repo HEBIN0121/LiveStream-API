@@ -1,1 +1,1 @@
-https://hlslive1-txy-w4.live.cntv.cn/live/hls_cdrm/enc1/av1/cctv16/main.m3u8?b=200-2100
+https://hlslive1-bd-w4.a.bdydns.com/live/hls_cdrm/enc1/av1/cctv16/main.m3u8?b=200-2100
