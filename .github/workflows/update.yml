@@ -31,7 +31,9 @@ jobs:
           python-version: '3.12'
           cache: pip
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          pip install -r requirements.txt
+          playwright install --with-deps chromium  # 【新增这一行，下载浏览器和所需系统依赖】
       - name: Resolve channels
         run: python parser/update.py
       - name: Commit updated API data
