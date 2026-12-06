@@ -1,0 +1,44 @@
+name: Test CCTV-1 resolver
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-cctv1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run CCTV-1 live resolver test
+        run: |
+          python - <<'PY'
+          import json
+          from parser.update import resolve_cctv_page
+
+          channel = {
+              "id": "cctv1",
+              "name": "CCTV-1 综合",
+              "page_url": "https://tv.cctv.com/live/cctv1/m/index.shtml"
+          }
+          url, status = resolve_cctv_page(channel)
+          result = {
+              "channel": channel["name"],
+              "page": channel["page_url"],
+              "resolved": bool(url),
+              "status": status,
+              "url": url
+          }
+          print(json.dumps(result, ensure_ascii=False, indent=2))
+          if not url:
+              raise SystemExit("CCTV-1 resolver did not find a validated HLS stream")
+          PY
