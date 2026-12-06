@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "api"
 CONFIG = ROOT / "config" / "channels.json"
 TIMEOUT = 18
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; LiveStreamAPI/1.0; +https://github.com/)"}
+# 【修改点1】将 User-Agent 伪装成正常的电脑浏览器，防止被央视识别为爬虫拦截
+HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"}
 SESSION = requests.Session()
 SESSION.headers.update(HEADERS)
 
@@ -35,7 +36,13 @@ def looks_like_m3u8(url: str) -> bool:
 def validate_stream(url: str) -> tuple[bool, str]:
     """Fetch a small response and confirm it looks like an HLS playlist."""
     try:
-        r = SESSION.get(url, timeout=TIMEOUT, stream=True, allow_redirects=True)
+        # 【修改点2】针对央视的链接，动态加上防盗链 Referer 和 Origin
+        req_headers = {}
+        if "cctv" in url or "kcdnvip" in url or "cntv" in url:
+            req_headers["Referer"] = "https://tv.cctv.com/"
+            req_headers["Origin"] = "https://tv.cctv.com"
+            
+        r = SESSION.get(url, headers=req_headers, timeout=TIMEOUT, stream=True, allow_redirects=True)
         try:
             if r.status_code != 200:
                 return False, f"HTTP {r.status_code}"
