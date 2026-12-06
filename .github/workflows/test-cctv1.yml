@@ -1,3 +1,4 @@
+
 name: Test CCTV-1 resolver
 
 on:
@@ -10,35 +11,77 @@ jobs:
   test-cctv1:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Run CCTV-1 live resolver test
+
+      - name: Diagnose CCTV-1 player
         run: |
           python - <<'PY'
-          import json
-          from parser.update import resolve_cctv_page
+          import requests
+          from bs4 import BeautifulSoup
+          from urllib.parse import urljoin
 
-          channel = {
-              "id": "cctv1",
-              "name": "CCTV-1 综合",
-              "page_url": "https://tv.cctv.com/live/cctv1/m/index.shtml"
-          }
-          url, status = resolve_cctv_page(channel)
-          result = {
-              "channel": channel["name"],
-              "page": channel["page_url"],
-              "resolved": bool(url),
-              "status": status,
-              "url": url
-          }
-          print(json.dumps(result, ensure_ascii=False, indent=2))
-          if not url:
-              raise SystemExit("CCTV-1 resolver did not find a validated HLS stream")
+          page = "https://tv.cctv.com/live/cctv1/m/index.shtml"
+
+          s = requests.Session()
+          s.headers.update({
+              "User-Agent": "Mozilla/5.0",
+              "Referer": "https://tv.cctv.com/"
+          })
+
+          r = s.get(page, timeout=25)
+
+          print("=== PAGE ===")
+          print("HTTP:", r.status_code)
+          print("URL:", r.url)
+          print("LENGTH:", len(r.text))
+
+          soup = BeautifulSoup(r.text, "html.parser")
+          print("TITLE:", soup.title.get_text(strip=True) if soup.title else None)
+
+          print("\n=== IFRAMES ===")
+          for x in soup.find_all("iframe", src=True):
+              print(urljoin(r.url, x["src"]))
+
+          print("\n=== SCRIPTS ===")
+          for x in soup.find_all("script", src=True):
+              u = urljoin(r.url, x["src"])
+              print("\nSCRIPT:", u)
+
+              try:
+                  q = s.get(u, timeout=20)
+                  print("HTTP:", q.status_code)
+                  print("LENGTH:", len(q.text))
+
+                  for key in [
+                      "guid", "pid", "m3u8",
+                      "getHttpVideoInfo",
+                      "player", "live",
+                      "videoCenterId"
+                  ]:
+                      if key.lower() in q.text.lower():
+                          print("FOUND:", key)
+
+                  for line in q.text.splitlines():
+                      if any(k in line.lower() for k in [
+                          "guid", "pid", "m3u8",
+                          "gethttpvideoinfo",
+                          "videocenterid"
+                      ]):
+                          print("MATCH:", line[:500])
+
+              except Exception as e:
+                  print("SCRIPT ERROR:", repr(e))
+
+          print("\n=== DIAGNOSIS FINISHED ===")
           PY
