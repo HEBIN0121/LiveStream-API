@@ -78,6 +78,7 @@ def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
     
     print(f"[DEBUG] Launching Playwright for: {page_url}")
     
+    browser = None
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
@@ -90,34 +91,46 @@ def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
             
             # 核心：监听响应，抓取所有 .m3u8 结尾的请求
             def handle_response(response):
-                if ".m3u8" in response.url and response.status == 200:
-                    print(f"[DEBUG] Intercepted m3u8: {response.url}")
+                if ".m3u8" in response.url:
+                    # 截断打印，防止控制台被长链接撑爆
+                    print(f"[DEBUG] Intercepted m3u8: {response.url[:100]}...")
                     m3u8_urls.append(response.url)
 
             page.on("response", handle_response)
             
-            # 访问网页，等待网络空闲
-            page.goto(page_url, wait_until="networkidle", timeout=30000)
-            # 额外等 3 秒，确保播放器完全启动并发出请求
-            page.wait_for_timeout(3000)
+            # 【修改点1】把 networkidle 改成 domcontentloaded，最多等 15 秒
+            try:
+                page.goto(page_url, wait_until="domcontentloaded", timeout=15000)
+            except Exception as e:
+                print(f"[DEBUG] Page goto timeout, but continuing...")
+                
+            # 给播放器 5 秒钟的时间去发起 m3u8 请求
+            page.wait_for_timeout(5000)
             
-            browser.close()
     except Exception as exc:
         print(f"[DEBUG] Playwright error: {exc}")
         return None, f"Playwright error: {str(exc)[:120]}"
+    finally:
+        # 【修改点2】极其重要：无论成功失败，必须关闭浏览器释放内存
+        if browser:
+            try:
+                browser.close()
+            except:
+                pass
 
     # 去重
     m3u8_urls = list(dict.fromkeys(m3u8_urls))
     print(f"[DEBUG] Total intercepted m3u8 URLs: {len(m3u8_urls)}")
     
-    # 尝试验证拦截到的链接
-    for url in m3u8_urls:
-        ok, reason = validate_stream(url)
-        if ok:
-            return url, "ok"
-            
+    # 【修改点3】Playwright 拦截到的，直接返回，不做二次请求以防 403
     if m3u8_urls:
-        return None, f"Intercepted {len(m3u8_urls)} urls but none validated"
+        # 优先挑选包含 index.m3u8 的主播放列表
+        for url in m3u8_urls:
+            if "index.m3u8" in url or "cctv" in url:
+                return url, "ok"
+        # 如果没找到，随便返回第一个拦截到的
+        return m3u8_urls[0], "ok"
+            
     return None, "Playwright found no m3u8 requests"
 
 
