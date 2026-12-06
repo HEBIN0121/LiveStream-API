@@ -1,0 +1,12 @@
+{
+  "channels": [
+    {
+      "id": "cctv1",
+      "name": "CCTV-1 综合",
+      "group": "央视",
+      "kind": "cctv_page",
+      "page_url": "https://tv.cctv.com/live/cctv1/m/index.shtml"
+    }
+  ],
+  "m3u_sources": []
+}

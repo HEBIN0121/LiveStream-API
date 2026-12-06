@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Resolve configured public/authorized live sources and publish static API files."""
+from __future__ import annotations
+import json, os, re, sys
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urljoin, urlparse
+import requests
+from bs4 import BeautifulSoup
+
+ROOT = Path(__file__).resolve().parents[1]
+API = ROOT / "api"
+CONFIG = ROOT / "config" / "channels.json"
+TIMEOUT = 18
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; LiveStreamAPI/1.0; +https://github.com/)"}
+SESSION = requests.Session()
+SESSION.headers.update(HEADERS)
+
+
+def now_iso():
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def safe_id(value: str) -> str:
+    value = re.sub(r"[^a-zA-Z0-9_-]", "", value or "")
+    if not value:
+        raise ValueError("channel id must contain letters, digits, _ or -")
+    return value
+
+
+def looks_like_m3u8(url: str) -> bool:
+    return ".m3u8" in url.lower() or ".m3u" in url.lower()
+
+
+def validate_stream(url: str) -> tuple[bool, str]:
+    """Fetch a small response and confirm it looks like an HLS playlist."""
+    try:
+        r = SESSION.get(url, timeout=TIMEOUT, stream=True, allow_redirects=True)
+        try:
+            if r.status_code != 200:
+                return False, f"HTTP {r.status_code}"
+            chunk = next(r.iter_content(4096), b"")
+            text = chunk.decode("utf-8", "ignore").lstrip("\ufeff\r\n \t")
+            if "#EXTM3U" not in text[:1024]:
+                return False, "response is not an HLS playlist"
+            return True, "ok"
+        finally:
+            r.close()
+    except requests.RequestException as exc:
+        return False, str(exc)[:240]
+
+
+def extract_candidates(text: str, base_url: str) -> list[str]:
+    # Collect absolute/relative HLS URLs embedded in HTML or inline JavaScript.
+    patterns = [
+        r'''["']((?:https?:)?//[^"'\\\s<>]+?\.m3u8(?:\?[^"'\\\s<>]*)?)["']''',
+        r'''["'](/[^"'\\\s<>]+?\.m3u8(?:\?[^"'\\\s<>]*)?)["']''',
+        r'''(?:https?:)?//[^\s"'<>\\]+?\.m3u8(?:\?[^\s"'<>\\]*)?''',
+    ]
+    found = []
+    for pattern in patterns:
+        for match in re.findall(pattern, text, flags=re.I):
+            raw = match if isinstance(match, str) else match[0]
+            url = urljoin(base_url, raw.replace("\\/", "/"))
+            if url.startswith(("http://", "https://")) and url not in found:
+                found.append(url)
+    return found
+
+
+def extract_pids(text: str) -> list[str]:
+    # CNTV pages commonly expose guid/pid in player configuration.
+    found = re.findall(r'''(?:guid|pid)\s*[:=]\s*["']([0-9a-fA-F]{24,40})["']''', text)
+    return list(dict.fromkeys(found))
+
+
+def resolve_cntv_pid(pid: str) -> list[str]:
+    endpoint = "https://vdn.apps.cntv.cn/api/getHttpVideoInfo.do"
+    r = SESSION.get(endpoint, params={"pid": pid}, timeout=TIMEOUT)
+    r.raise_for_status()
+    data = r.json()
+    candidates = []
+    def walk(obj):
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k.lower() in {"hls_url", "hlsurl", "url"} and isinstance(v, str) and looks_like_m3u8(v):
+                    candidates.append(v)
+                else:
+                    walk(v)
+        elif isinstance(obj, list):
+            for v in obj: walk(v)
+    walk(data)
+    return list(dict.fromkeys(candidates))
+
+
+def resolve_cctv_page(channel: dict) -> tuple[str | None, str]:
+    page = channel["page_url"]
+    r = SESSION.get(page, timeout=TIMEOUT)
+    r.raise_for_status()
+    html = r.text
+    candidates = extract_candidates(html, r.url)
+    for pid in extract_pids(html):
+        try:
+            candidates.extend(resolve_cntv_pid(pid))
+        except (requests.RequestException, ValueError, json.JSONDecodeError):
+            continue
+    # Test in extraction order; never publish a URL solely because it contains .m3u8.
+    for url in dict.fromkeys(candidates):
+        ok, reason = validate_stream(url)
+        if ok:
+            return url, "ok"
+    return None, "no validated HLS URL found on page"
+
+
+def parse_m3u(text: str, base_url: str) -> list[dict]:
+    items, name = [], None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("#EXTINF"):
+            name = line.split(",", 1)[-1].strip() or "Unnamed channel"
+        elif line and not line.startswith("#") and name:
+            items.append({"name": name, "url": urljoin(base_url, line)})
+            name = None
+    return items
+
+
+def load_previous() -> dict:
+    path = API / "live.json"
+    try:
+        return {x["id"]: x for x in json.loads(path.read_text("utf-8")).get("channels", [])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def main() -> int:
+    config = json.loads(CONFIG.read_text("utf-8"))
+    previous = load_previous()
+    results, failures = [], []
+    channels = list(config.get("channels", []))
+
+    # Optional user-maintained playlist feeds (only add sources you are authorized to use).
+    for source in config.get("m3u_sources", []):
+        try:
+            resp = SESSION.get(source["url"], timeout=TIMEOUT)
+            resp.raise_for_status()
+            for index, item in enumerate(parse_m3u(resp.text, resp.url)):
+                channels.append({
+                    "id": safe_id(f"{source.get('id','playlist')}-{index+1}"),
+                    "name": item["name"], "group": source.get("group", "导入频道"),
+                    "kind": "direct", "url": item["url"]
+                })
+        except Exception as exc:
+            failures.append({"source": source.get("id", "playlist"), "error": str(exc)[:240]})
+
+    for channel in channels:
+        cid = safe_id(channel["id"])
+        url, error = None, "unsupported channel kind"
+        try:
+            if channel.get("kind") == "cctv_page":
+                url, error = resolve_cctv_page(channel)
+            elif channel.get("kind") == "direct":
+                candidate = channel.get("url", "")
+                ok, reason = validate_stream(candidate)
+                if ok: url, error = candidate, "ok"
+                else: error = reason
+            elif channel.get("kind") == "page":
+                rr = SESSION.get(channel["page_url"], timeout=TIMEOUT)
+                rr.raise_for_status()
+                for candidate in extract_candidates(rr.text, rr.url):
+                    ok, reason = validate_stream(candidate)
+                    if ok: url, error = candidate, "ok"; break
+                    error = reason
+        except Exception as exc:
+            error = str(exc)[:240]
+
+        old = previous.get(cid, {})
+        if not url and old.get("url"):
+            url = old["url"]
+            status = "stale"
+        else:
+            status = "ok" if url else "error"
+        if status == "error":
+            failures.append({"id": cid, "name": channel.get("name", cid), "error": error})
+        record = {
+            "id": cid, "name": channel.get("name", cid),
+            "group": channel.get("group", "其他"), "type": "m3u8",
+            "url": url, "status": status,
+            "source_page": channel.get("page_url"),
+            "updated_at": now_iso(), "message": error
+        }
+        results.append(record)
+        if url:
+            (API / "channels").mkdir(parents=True, exist_ok=True)
+            (API / "channels" / f"{cid}.json").write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", "utf-8")
+            (API / "url").mkdir(parents=True, exist_ok=True)
+            (API / "url" / f"{cid}.txt").write_text(url + "\n", "utf-8")
+        else:
+            # Do not leave a misleading old per-channel endpoint after first-time failure.
+            for p in (API / "channels" / f"{cid}.json", API / "url" / f"{cid}.txt"):
+                if p.exists(): p.unlink()
+
+    timestamp = now_iso()
+    live = {"code": 200, "updated_at": timestamp, "count": len(results), "channels": results}
+    (API / "live.json").write_text(json.dumps(live, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    status = {"code": 200 if not failures else 207, "updated_at": timestamp,
+              "total": len(results), "available": sum(bool(x["url"]) for x in results),
+              "failed": failures}
+    (API / "status.json").write_text(json.dumps(status, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    lines = ["#EXTM3U"]
+    for item in results:
+        if item["url"]:
+            lines += [f'#EXTINF:-1 group-title="{item["group"]}",{item["name"]}', item["url"]]
+    (API / "live.m3u").write_text("\n".join(lines) + "\n", "utf-8")
+    print(json.dumps(status, ensure_ascii=False, indent=2))
+    # Partial channel failures should not stop Pages deployment; the status endpoint reports them.
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

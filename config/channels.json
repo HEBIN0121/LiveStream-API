@@ -1,0 +1,23 @@
+{
+  "channels": [
+    {"id":"cctv1","name":"CCTV-1 综合","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv1/m/index.shtml"},
+    {"id":"cctv2","name":"CCTV-2 财经","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv2/m/index.shtml"},
+    {"id":"cctv3","name":"CCTV-3 综艺","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv3/m/index.shtml"},
+    {"id":"cctv4","name":"CCTV-4 中文国际","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv4/m/index.shtml"},
+    {"id":"cctv5","name":"CCTV-5 体育","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv5/m/index.shtml"},
+    {"id":"cctv5plus","name":"CCTV-5+ 体育赛事","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv5plus/m/index.shtml"},
+    {"id":"cctv6","name":"CCTV-6 电影","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv6/m/index.shtml"},
+    {"id":"cctv7","name":"CCTV-7 国防军事","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv7/m/index.shtml"},
+    {"id":"cctv8","name":"CCTV-8 电视剧","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv8/m/index.shtml"},
+    {"id":"cctv9","name":"CCTV-9 纪录","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv9/m/index.shtml"},
+    {"id":"cctv10","name":"CCTV-10 科教","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv10/m/index.shtml"},
+    {"id":"cctv11","name":"CCTV-11 戏曲","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv11/m/index.shtml"},
+    {"id":"cctv12","name":"CCTV-12 社会与法","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv12/m/index.shtml"},
+    {"id":"cctv13","name":"CCTV-13 新闻","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv13/m/index.shtml"},
+    {"id":"cctv14","name":"CCTV-14 少儿","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv14/m/index.shtml"},
+    {"id":"cctv15","name":"CCTV-15 音乐","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv15/m/index.shtml"},
+    {"id":"cctv16","name":"CCTV-16 奥林匹克","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv16/m/index.shtml"},
+    {"id":"cctv17","name":"CCTV-17 农业农村","group":"央视","kind":"cctv_page","page_url":"https://tv.cctv.com/live/cctv17/m/index.shtml"}
+  ],
+  "m3u_sources": []
+}
