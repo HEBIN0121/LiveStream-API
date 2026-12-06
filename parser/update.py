@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "api"
 CONFIG = ROOT / "config" / "channels.json"
 TIMEOUT = 18
-# 【修改点1】将 User-Agent 伪装成正常的电脑浏览器，防止被央视识别为爬虫拦截
+# 伪装成正常浏览器
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"}
 SESSION = requests.Session()
 SESSION.headers.update(HEADERS)
@@ -36,7 +36,6 @@ def looks_like_m3u8(url: str) -> bool:
 def validate_stream(url: str) -> tuple[bool, str]:
     """Fetch a small response and confirm it looks like an HLS playlist."""
     try:
-        # 【修改点2】针对央视的链接，动态加上防盗链 Referer 和 Origin
         req_headers = {}
         if "cctv" in url or "kcdnvip" in url or "cntv" in url:
             req_headers["Referer"] = "https://tv.cctv.com/"
@@ -75,20 +74,24 @@ def extract_candidates(text: str, base_url: str) -> list[str]:
 
 
 def extract_pids(text: str) -> list[str]:
-    """Extract CNTV identifiers from known CCTV player configurations."""
+    """【优化点】Extract CNTV identifiers, targeting 32-char hex strings commonly used as GUIDs."""
     patterns = [
-        r'''var\s+guid\s*=\s*["']([\da-fA-F]{16,64})["']''',
-        r'''videoCenterId\s*[:=]\s*["']([\da-fA-F]{16,64})["']''',
-        r'''changePlayer\s*\(\s*["']([\da-fA-F]{16,64})["']''',
-        r'''load[Vv]ideo\s*\(\s*["']([\da-fA-F]{16,64})["']''',
-        r'''var\s+initMyAray\s*=\s*["']([\da-fA-F]{16,64})["']''',
-        r'''var\s+ids\s*=\s*\[\s*["']([\da-fA-F]{16,64})["']''',
-        r'''(?:guid|pid)\s*[:=]\s*["']([0-9a-fA-F]{16,64})["']''',
+        r'''var\s+guid\s*=\s*["']([\da-fA-F]{32})["']''',
+        r'''videoCenterId\s*[:=]\s*["']([\da-fA-F]{32})["']''',
+        r'''["'](?:guid|pid)["']\s*:\s*["']([\da-fA-F]{32})["']''',
+        r'''(?:guid|pid)\s*[:=]\s*["']([0-9a-fA-F]{32})["']''',
+        r'''["']([0-9a-fA-F]{32})["']''', # 暴力匹配被引号包裹的 32 位十六进制字符
     ]
     found = []
     for pattern in patterns:
-        found.extend(re.findall(pattern, text, flags=re.I))
-    return list(dict.fromkeys(found))
+        matches = re.findall(pattern, text, flags=re.I)
+        for m in matches:
+            found.append(m.lower())
+            
+    # 过滤掉明显不是 PID 的（比如全 0，或者静态文件 MD5）
+    # 央视的 PID 通常以特定字符开头或有一定规律，这里简单做一个去重和长度校验
+    valid_pids = [p for p in dict.fromkeys(found) if len(p) == 32]
+    return valid_pids
 
 
 def resolve_cntv_pid(pid: str) -> list[str]:
@@ -137,6 +140,7 @@ def resolve_cctv_page(channel: dict) -> tuple[str | None, str]:
         "Referer": "https://tv.cctv.com/",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     }
+    print(f"[DEBUG] Fetching page: {page}")
     r = SESSION.get(page, headers=headers, timeout=TIMEOUT)
     r.raise_for_status()
     html = r.text
@@ -144,15 +148,21 @@ def resolve_cctv_page(channel: dict) -> tuple[str | None, str]:
     candidates = extract_candidates(html, r.url)
     pids = extract_pids(html)
     api_errors = []
+    
+    print(f"[DEBUG] Extracted PIDs from main HTML: {pids}")
 
     for pid in pids:
         try:
-            candidates.extend(resolve_cntv_pid(pid))
+            print(f"[DEBUG] Trying CNTV API with PID: {pid}")
+            new_candidates = resolve_cntv_pid(pid)
+            if new_candidates:
+                print(f"[DEBUG] API returned {len(new_candidates)} URLs for PID {pid}")
+            candidates.extend(new_candidates)
         except (requests.RequestException, ValueError, json.JSONDecodeError) as exc:
             api_errors.append(f"{pid}: {str(exc)[:120]}")
+            print(f"[DEBUG] API Error for PID {pid}: {exc}")
 
     # The page may include additional player configuration in script tags.
-    # Fetch same-site scripts only; this avoids crawling arbitrary third-party assets.
     soup = BeautifulSoup(html, "html.parser")
     script_urls = []
     for script in soup.find_all("script", src=True):
@@ -166,19 +176,27 @@ def resolve_cctv_page(channel: dict) -> tuple[str | None, str]:
             sr = SESSION.get(script_url, headers={"Referer": r.url}, timeout=TIMEOUT)
             sr.raise_for_status()
             script_text = sr.text
+            
+            script_pids = extract_pids(script_text)
+            if script_pids:
+                print(f"[DEBUG] Found PIDs in script {script_url}: {script_pids}")
+                pids.extend(script_pids)
+                for pid in script_pids:
+                    try:
+                        candidates.extend(resolve_cntv_pid(pid))
+                    except Exception as exc:
+                        api_errors.append(f"{pid}: {str(exc)[:120]}")
+
             candidates.extend(extract_candidates(script_text, sr.url))
-            for pid in extract_pids(script_text):
-                try:
-                    candidates.extend(resolve_cntv_pid(pid))
-                except (requests.RequestException, ValueError, json.JSONDecodeError) as exc:
-                    api_errors.append(f"{pid}: {str(exc)[:120]}")
         except requests.RequestException as exc:
             api_errors.append(f"script: {str(exc)[:120]}")
 
     for url in dict.fromkeys(candidates):
         ok, reason = validate_stream(url)
         if ok:
+            print(f"[DEBUG] Successfully validated URL: {url}")
             return url, "ok"
+            
     if not pids and not script_urls and not candidates:
         return None, "no PID/GUID, player script or HLS URL found in page"
     if api_errors and not candidates:
@@ -214,7 +232,6 @@ def main() -> int:
     results, failures = [], []
     channels = list(config.get("channels", []))
 
-    # Optional user-maintained playlist feeds (only add sources you are authorized to use).
     for source in config.get("m3u_sources", []):
         try:
             resp = SESSION.get(source["url"], timeout=TIMEOUT)
@@ -271,7 +288,6 @@ def main() -> int:
             (API / "url").mkdir(parents=True, exist_ok=True)
             (API / "url" / f"{cid}.txt").write_text(url + "\n", "utf-8")
         else:
-            # Do not leave a misleading old per-channel endpoint after first-time failure.
             for p in (API / "channels" / f"{cid}.json", API / "url" / f"{cid}.txt"):
                 if p.exists(): p.unlink()
 
@@ -288,7 +304,6 @@ def main() -> int:
             lines += [f'#EXTINF:-1 group-title="{item["group"]}",{item["name"]}', item["url"]]
     (API / "live.m3u").write_text("\n".join(lines) + "\n", "utf-8")
     print(json.dumps(status, ensure_ascii=False, indent=2))
-    # Partial channel failures should not stop Pages deployment; the status endpoint reports them.
     return 0
 
 if __name__ == "__main__":
