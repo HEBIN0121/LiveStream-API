@@ -1,93 +1,18 @@
 {
   "code": 207,
-  "updated_at": "2026-12-06T15:31:55+00:00",
+  "updated_at": "2026-12-06T15:47:53+00:00",
   "total": 18,
-  "available": 1,
+  "available": 16,
   "failed": [
-    {
-      "id": "cctv1",
-      "name": "CCTV-1 综合",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv2",
-      "name": "CCTV-2 财经",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv3",
-      "name": "CCTV-3 综艺",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv4",
-      "name": "CCTV-4 中文国际",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv5",
-      "name": "CCTV-5 体育",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv5plus",
-      "name": "CCTV-5+ 体育赛事",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv6",
-      "name": "CCTV-6 电影",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv7",
-      "name": "CCTV-7 国防军事",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv8",
-      "name": "CCTV-8 电视剧",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
     {
       "id": "cctv9",
       "name": "CCTV-9 纪录",
-      "error": "404 Client Error: Not Found for url: https://tv.cctv.com/live/cctv9/m/index.shtml"
-    },
-    {
-      "id": "cctv10",
-      "name": "CCTV-10 科教",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv11",
-      "name": "CCTV-11 戏曲",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv12",
-      "name": "CCTV-12 社会与法",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
+      "error": "Playwright found no m3u8 requests"
     },
     {
       "id": "cctv14",
       "name": "CCTV-14 少儿",
-      "error": "404 Client Error: Not Found for url: https://tv.cctv.com/live/cctv14/m/index.shtml"
-    },
-    {
-      "id": "cctv15",
-      "name": "CCTV-15 音乐",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv16",
-      "name": "CCTV-16 奥林匹克",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
-    },
-    {
-      "id": "cctv17",
-      "name": "CCTV-17 农业农村",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
+      "error": "Playwright found no m3u8 requests"
     }
   ]
 }
