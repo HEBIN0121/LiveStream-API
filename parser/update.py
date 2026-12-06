@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resolve configured public/authorized live sources and publish static API files."""
 from __future__ import annotations
-import json, os, re, sys
+import hashlib, json, os, re, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -68,47 +68,117 @@ def extract_candidates(text: str, base_url: str) -> list[str]:
 
 
 def extract_pids(text: str) -> list[str]:
-    # CNTV pages commonly expose guid/pid in player configuration.
-    found = re.findall(r'''(?:guid|pid)\s*[:=]\s*["']([0-9a-fA-F]{24,40})["']''', text)
+    """Extract CNTV identifiers from known CCTV player configurations."""
+    patterns = [
+        r'''var\s+guid\s*=\s*["']([\da-fA-F]{16,64})["']''',
+        r'''videoCenterId\s*[:=]\s*["']([\da-fA-F]{16,64})["']''',
+        r'''changePlayer\s*\(\s*["']([\da-fA-F]{16,64})["']''',
+        r'''load[Vv]ideo\s*\(\s*["']([\da-fA-F]{16,64})["']''',
+        r'''var\s+initMyAray\s*=\s*["']([\da-fA-F]{16,64})["']''',
+        r'''var\s+ids\s*=\s*\[\s*["']([\da-fA-F]{16,64})["']''',
+        r'''(?:guid|pid)\s*[:=]\s*["']([0-9a-fA-F]{16,64})["']''',
+    ]
+    found = []
+    for pattern in patterns:
+        found.extend(re.findall(pattern, text, flags=re.I))
     return list(dict.fromkeys(found))
 
 
 def resolve_cntv_pid(pid: str) -> list[str]:
+    """Call CNTV's video-info endpoint using its commonly required query fields."""
     endpoint = "https://vdn.apps.cntv.cn/api/getHttpVideoInfo.do"
-    r = SESSION.get(endpoint, params={"pid": pid}, timeout=TIMEOUT)
+    tsp = str(int(time.time()))
+    vn = "2049"
+    uid = "826D8646DEBBFD97A82D23CAE45A55BE"
+    secret = "47899B86370B879139C08EA3B5E88267"
+    vc = hashlib.md5((tsp + vn + secret + uid).encode("utf-8")).hexdigest()
+    params = {
+        "pid": pid, "client": "flash", "im": "0", "tsp": tsp,
+        "vn": vn, "vc": vc, "uid": uid, "wlan": "",
+    }
+    headers = {
+        "Referer": "https://tv.cctv.com/",
+        "Origin": "https://tv.cctv.com",
+        "Accept": "application/json, text/plain, */*",
+    }
+    r = SESSION.get(endpoint, params=params, headers=headers, timeout=TIMEOUT)
     r.raise_for_status()
     data = r.json()
+
     candidates = []
+
     def walk(obj):
         if isinstance(obj, dict):
-            for k, v in obj.items():
-                if k.lower() in {"hls_url", "hlsurl", "url"} and isinstance(v, str) and looks_like_m3u8(v):
-                    candidates.append(v)
+            for key, value in obj.items():
+                key_lower = key.lower()
+                if (key_lower in {"hls_url", "hls_h5e_url", "hlsurl", "url"}
+                        and isinstance(value, str) and looks_like_m3u8(value)):
+                    candidates.append(value)
                 else:
-                    walk(v)
+                    walk(value)
         elif isinstance(obj, list):
-            for v in obj: walk(v)
+            for value in obj:
+                walk(value)
+
     walk(data)
     return list(dict.fromkeys(candidates))
 
 
 def resolve_cctv_page(channel: dict) -> tuple[str | None, str]:
     page = channel["page_url"]
-    r = SESSION.get(page, timeout=TIMEOUT)
+    headers = {
+        "Referer": "https://tv.cctv.com/",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    }
+    r = SESSION.get(page, headers=headers, timeout=TIMEOUT)
     r.raise_for_status()
     html = r.text
+
     candidates = extract_candidates(html, r.url)
-    for pid in extract_pids(html):
+    pids = extract_pids(html)
+    api_errors = []
+
+    for pid in pids:
         try:
             candidates.extend(resolve_cntv_pid(pid))
-        except (requests.RequestException, ValueError, json.JSONDecodeError):
-            continue
-    # Test in extraction order; never publish a URL solely because it contains .m3u8.
+        except (requests.RequestException, ValueError, json.JSONDecodeError) as exc:
+            api_errors.append(f"{pid}: {str(exc)[:120]}")
+
+    # The page may include additional player configuration in script tags.
+    # Fetch same-site scripts only; this avoids crawling arbitrary third-party assets.
+    soup = BeautifulSoup(html, "html.parser")
+    script_urls = []
+    for script in soup.find_all("script", src=True):
+        script_url = urljoin(r.url, script.get("src", ""))
+        parsed = urlparse(script_url)
+        if parsed.scheme in {"http", "https"} and parsed.netloc.endswith("cctv.com"):
+            script_urls.append(script_url)
+
+    for script_url in dict.fromkeys(script_urls):
+        try:
+            sr = SESSION.get(script_url, headers={"Referer": r.url}, timeout=TIMEOUT)
+            sr.raise_for_status()
+            script_text = sr.text
+            candidates.extend(extract_candidates(script_text, sr.url))
+            for pid in extract_pids(script_text):
+                try:
+                    candidates.extend(resolve_cntv_pid(pid))
+                except (requests.RequestException, ValueError, json.JSONDecodeError) as exc:
+                    api_errors.append(f"{pid}: {str(exc)[:120]}")
+        except requests.RequestException as exc:
+            api_errors.append(f"script: {str(exc)[:120]}")
+
     for url in dict.fromkeys(candidates):
         ok, reason = validate_stream(url)
         if ok:
             return url, "ok"
-    return None, "no validated HLS URL found on page"
+    if not pids and not script_urls and not candidates:
+        return None, "no PID/GUID, player script or HLS URL found in page"
+    if api_errors and not candidates:
+        return None, "CNTV API/script errors: " + "; ".join(api_errors[:2])
+    if candidates:
+        return None, f"{len(set(candidates))} HLS candidate(s) found but none validated"
+    return None, f"no validated HLS URL; PID(s)={len(set(pids))}, player script(s)={len(set(script_urls))}"
 
 
 def parse_m3u(text: str, base_url: str) -> list[dict]:
