@@ -1,6 +1,6 @@
 {
   "code": 207,
-  "updated_at": "2026-12-06T14:59:26+00:00",
+  "updated_at": "2026-12-06T15:04:56+00:00",
   "total": 18,
   "available": 1,
   "failed": [
@@ -77,17 +77,17 @@
     {
       "id": "cctv15",
       "name": "CCTV-15 音乐",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
+      "error": "no validated HLS URL; PID(s)=0, player script(s)=1"
     },
     {
       "id": "cctv16",
       "name": "CCTV-16 奥林匹克",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
+      "error": "no validated HLS URL; PID(s)=0, player script(s)=1"
     },
     {
       "id": "cctv17",
       "name": "CCTV-17 农业农村",
-      "error": "no validated HLS URL; PID(s)=0, player script(s)=2"
+      "error": "no validated HLS URL; PID(s)=0, player script(s)=1"
     }
   ]
 }
