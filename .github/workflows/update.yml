@@ -2,7 +2,8 @@ name: Update live stream API
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    # 每 6 小时执行一次（UTC 0, 6, 12, 18，对应北京时间 8点、14点、20点、次日2点）
+    - cron: '0 */6 * * *'
   workflow_dispatch:
   push:
     paths:
@@ -33,7 +34,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          playwright install --with-deps chromium  # 【新增这一行，下载浏览器和所需系统依赖】
+          playwright install --with-deps chromium
       - name: Resolve channels
         run: python parser/update.py
       - name: Commit updated API data
@@ -43,6 +44,8 @@ jobs:
           git add api
           if ! git diff --cached --quiet; then
             git commit -m "chore: update live stream data"
+            # 【关键】推送前先拉取最新代码，防止并发冲突
+            git pull --rebase origin main
             git push
           fi
       - name: Configure Pages
