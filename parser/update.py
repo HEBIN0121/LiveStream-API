@@ -7,12 +7,12 @@ from pathlib import Path
 from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
+from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "api"
 CONFIG = ROOT / "config" / "channels.json"
 TIMEOUT = 18
-# 伪装成正常浏览器
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"}
 SESSION = requests.Session()
 SESSION.headers.update(HEADERS)
@@ -34,7 +34,7 @@ def looks_like_m3u8(url: str) -> bool:
 
 
 def validate_stream(url: str) -> tuple[bool, str]:
-    """Fetch a small response and confirm it looks like an HLS playlist."""
+    """校验链接是否有效"""
     try:
         req_headers = {}
         if "cctv" in url or "kcdnvip" in url or "cntv" in url:
@@ -57,11 +57,9 @@ def validate_stream(url: str) -> tuple[bool, str]:
 
 
 def extract_candidates(text: str, base_url: str) -> list[str]:
-    # Collect absolute/relative HLS URLs embedded in HTML or inline JavaScript.
     patterns = [
         r'''["']((?:https?:)?//[^"'\\\s<>]+?\.m3u8(?:\?[^"'\\\s<>]*)?)["']''',
         r'''["'](/[^"'\\\s<>]+?\.m3u8(?:\?[^"'\\\s<>]*)?)["']''',
-        r'''(?:https?:)?//[^\s"'<>\\]+?\.m3u8(?:\?[^\s"'<>\\]*)?''',
     ]
     found = []
     for pattern in patterns:
@@ -73,137 +71,54 @@ def extract_candidates(text: str, base_url: str) -> list[str]:
     return found
 
 
-def extract_pids(text: str) -> list[str]:
-    """【优化点】Extract CNTV identifiers, targeting 32-char hex strings commonly used as GUIDs."""
-    patterns = [
-        r'''var\s+guid\s*=\s*["']([\da-fA-F]{32})["']''',
-        r'''videoCenterId\s*[:=]\s*["']([\da-fA-F]{32})["']''',
-        r'''["'](?:guid|pid)["']\s*:\s*["']([\da-fA-F]{32})["']''',
-        r'''(?:guid|pid)\s*[:=]\s*["']([0-9a-fA-F]{32})["']''',
-        r'''["']([0-9a-fA-F]{32})["']''', # 暴力匹配被引号包裹的 32 位十六进制字符
-    ]
-    found = []
-    for pattern in patterns:
-        matches = re.findall(pattern, text, flags=re.I)
-        for m in matches:
-            found.append(m.lower())
-            
-    # 过滤掉明显不是 PID 的（比如全 0，或者静态文件 MD5）
-    # 央视的 PID 通常以特定字符开头或有一定规律，这里简单做一个去重和长度校验
-    valid_pids = [p for p in dict.fromkeys(found) if len(p) == 32]
-    return valid_pids
-
-
-def resolve_cntv_pid(pid: str) -> list[str]:
-    """Call CNTV's video-info endpoint using its commonly required query fields."""
-    endpoint = "https://vdn.apps.cntv.cn/api/getHttpVideoInfo.do"
-    tsp = str(int(time.time()))
-    vn = "2049"
-    uid = "826D8646DEBBFD97A82D23CAE45A55BE"
-    secret = "47899B86370B879139C08EA3B5E88267"
-    vc = hashlib.md5((tsp + vn + secret + uid).encode("utf-8")).hexdigest()
-    params = {
-        "pid": pid, "client": "flash", "im": "0", "tsp": tsp,
-        "vn": vn, "vc": vc, "uid": uid, "wlan": "",
-    }
-    headers = {
-        "Referer": "https://tv.cctv.com/",
-        "Origin": "https://tv.cctv.com",
-        "Accept": "application/json, text/plain, */*",
-    }
-    r = SESSION.get(endpoint, params=params, headers=headers, timeout=TIMEOUT)
-    r.raise_for_status()
-    data = r.json()
-
-    candidates = []
-
-    def walk(obj):
-        if isinstance(obj, dict):
-            for key, value in obj.items():
-                key_lower = key.lower()
-                if (key_lower in {"hls_url", "hls_h5e_url", "hlsurl", "url"}
-                        and isinstance(value, str) and looks_like_m3u8(value)):
-                    candidates.append(value)
-                else:
-                    walk(value)
-        elif isinstance(obj, list):
-            for value in obj:
-                walk(value)
-
-    walk(data)
-    return list(dict.fromkeys(candidates))
-
-
-def resolve_cctv_page(channel: dict) -> tuple[str | None, str]:
-    page = channel["page_url"]
-    headers = {
-        "Referer": "https://tv.cctv.com/",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    }
-    print(f"[DEBUG] Fetching page: {page}")
-    r = SESSION.get(page, headers=headers, timeout=TIMEOUT)
-    r.raise_for_status()
-    html = r.text
-
-    candidates = extract_candidates(html, r.url)
-    pids = extract_pids(html)
-    api_errors = []
+def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
+    """终极方案：使用无头浏览器拦截网络请求抓取 m3u8"""
+    page_url = channel["page_url"]
+    m3u8_urls = []
     
-    print(f"[DEBUG] Extracted PIDs from main HTML: {pids}")
-
-    for pid in pids:
-        try:
-            print(f"[DEBUG] Trying CNTV API with PID: {pid}")
-            new_candidates = resolve_cntv_pid(pid)
-            if new_candidates:
-                print(f"[DEBUG] API returned {len(new_candidates)} URLs for PID {pid}")
-            candidates.extend(new_candidates)
-        except (requests.RequestException, ValueError, json.JSONDecodeError) as exc:
-            api_errors.append(f"{pid}: {str(exc)[:120]}")
-            print(f"[DEBUG] API Error for PID {pid}: {exc}")
-
-    # The page may include additional player configuration in script tags.
-    soup = BeautifulSoup(html, "html.parser")
-    script_urls = []
-    for script in soup.find_all("script", src=True):
-        script_url = urljoin(r.url, script.get("src", ""))
-        parsed = urlparse(script_url)
-        if parsed.scheme in {"http", "https"} and parsed.netloc.endswith("cctv.com"):
-            script_urls.append(script_url)
-
-    for script_url in dict.fromkeys(script_urls):
-        try:
-            sr = SESSION.get(script_url, headers={"Referer": r.url}, timeout=TIMEOUT)
-            sr.raise_for_status()
-            script_text = sr.text
+    print(f"[DEBUG] Launching Playwright for: {page_url}")
+    
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            # 创建上下文，设置常见的浏览器参数
+            context = browser.new_context(
+                user_agent=HEADERS["User-Agent"],
+                viewport={"width": 1920, "height": 1080}
+            )
+            page = context.new_page()
             
-            script_pids = extract_pids(script_text)
-            if script_pids:
-                print(f"[DEBUG] Found PIDs in script {script_url}: {script_pids}")
-                pids.extend(script_pids)
-                for pid in script_pids:
-                    try:
-                        candidates.extend(resolve_cntv_pid(pid))
-                    except Exception as exc:
-                        api_errors.append(f"{pid}: {str(exc)[:120]}")
+            # 核心：监听响应，抓取所有 .m3u8 结尾的请求
+            def handle_response(response):
+                if ".m3u8" in response.url and response.status == 200:
+                    print(f"[DEBUG] Intercepted m3u8: {response.url}")
+                    m3u8_urls.append(response.url)
 
-            candidates.extend(extract_candidates(script_text, sr.url))
-        except requests.RequestException as exc:
-            api_errors.append(f"script: {str(exc)[:120]}")
+            page.on("response", handle_response)
+            
+            # 访问网页，等待网络空闲
+            page.goto(page_url, wait_until="networkidle", timeout=30000)
+            # 额外等 3 秒，确保播放器完全启动并发出请求
+            page.wait_for_timeout(3000)
+            
+            browser.close()
+    except Exception as exc:
+        print(f"[DEBUG] Playwright error: {exc}")
+        return None, f"Playwright error: {str(exc)[:120]}"
 
-    for url in dict.fromkeys(candidates):
+    # 去重
+    m3u8_urls = list(dict.fromkeys(m3u8_urls))
+    print(f"[DEBUG] Total intercepted m3u8 URLs: {len(m3u8_urls)}")
+    
+    # 尝试验证拦截到的链接
+    for url in m3u8_urls:
         ok, reason = validate_stream(url)
         if ok:
-            print(f"[DEBUG] Successfully validated URL: {url}")
             return url, "ok"
             
-    if not pids and not script_urls and not candidates:
-        return None, "no PID/GUID, player script or HLS URL found in page"
-    if api_errors and not candidates:
-        return None, "CNTV API/script errors: " + "; ".join(api_errors[:2])
-    if candidates:
-        return None, f"{len(set(candidates))} HLS candidate(s) found but none validated"
-    return None, f"no validated HLS URL; PID(s)={len(set(pids))}, player script(s)={len(set(script_urls))}"
+    if m3u8_urls:
+        return None, f"Intercepted {len(m3u8_urls)} urls but none validated"
+    return None, "Playwright found no m3u8 requests"
 
 
 def parse_m3u(text: str, base_url: str) -> list[dict]:
@@ -250,7 +165,8 @@ def main() -> int:
         url, error = None, "unsupported channel kind"
         try:
             if channel.get("kind") == "cctv_page":
-                url, error = resolve_cctv_page(channel)
+                # 改用 Playwright 处理
+                url, error = resolve_cctv_with_playwright(channel)
             elif channel.get("kind") == "direct":
                 candidate = channel.get("url", "")
                 ok, reason = validate_stream(candidate)
