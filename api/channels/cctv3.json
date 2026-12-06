@@ -4,8 +4,8 @@
   "group": "央视",
   "type": "m3u8",
   "url": "https://p.data.cctv.com/play.1.3?cna=CHGcI5YYTGECAay5IXEKIW6E&gmkey=&gokey=%26loadtime%3D%26type%3DH5%26playtime%3D%26playScene%3DHTML5.PC%26column%3Dcctv3%26v_id%3Dcctv3%26channel%3Dcctv3%26applicationName%3DHTML5_CDN_LIVE_DRM_PLAYER%26playerName%3DHTML5_CDN_LIVE_DRM_PLAYER%26streamType%3Dlive%26assetName%3Dcctv3%26streamUrl%3Dhttps%3A%2F%2Fldocctvwbcdkshw.v.kcdnvip.com%2Fldocctvwbcd%2Fcdrmldcctv3_1%2Findex.m3u8%3Fb%3D200-1200%26playAMR%3DF%26streamMBR%3D1%26bit%3D900%26streamProtocol%3DHLS%26cdnCode%3D%26videoProfile%3Dvdn%26client_sid%3Dpzq9N2%2BO0pLZ3YvSJlEqAnj%2BtVf7DmQ7hD%2BGR9zNk14%3D%26lc_ip%3D172.185.33.113%26lc_coun%3DUS%26lc_prov%3Dundefined%26lc_city%3D%26lc_isp%3D10%26cdncip%3D%26cdnsip%3D%26public%3D1%26P2PStyle%3DT%26site%3Dtv.cctv.com%26av1Codec%3D1%26playerversion%3D2026.10.21.01%26bfirstframeplayed%3D0%26createTime%3D1796571914938%26curURL%3Dhttps%253A%252F%252Ftv.cctv.com%252Flive%252Fcctv3%252F%26referURL%3Dhttps%253A%252F%252Ftv.cctv.com%252Flive%252Fcctv3%252Fm%252Findex.shtml%26flashInfo%3D0.0.0%26colorDepth%3D24%26rawsid%3Dfdef3959e669c5c57d1ec5bb_1796571912_1%26unixts%3D1796571914939%26jsver%3Daplus_u%26lver%3D8.10.6%26pver%3Dundefined%26cache%3D3e6f0ea&spm-cnt=C28340.PKIUk5AmVMT8.0.0.706b6a4ahw5zP2&logtype=2",
-  "status": "ok",
+  "status": "stale",
   "source_page": "https://tv.cctv.com/live/cctv3/m/index.shtml",
-  "updated_at": "2026-12-06T15:45:19+00:00",
-  "message": "ok"
+  "updated_at": "2026-12-06T15:56:27+00:00",
+  "message": "Playwright found no valid m3u8 requests"
 }
