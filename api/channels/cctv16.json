@@ -4,8 +4,8 @@
   "group": "央视",
   "type": "m3u8",
   "url": "https://hlslive1-byte-w4.volcfcdn.com/live/hls_cdrm/enc1/av1/cctv16/main.m3u8?b=200-2100",
-  "status": "ok",
+  "status": "stale",
   "source_page": "https://tv.cctv.com/live/cctv16/m/index.shtml",
-  "updated_at": "2026-12-07T00:05:52+00:00",
-  "message": "ok"
+  "updated_at": "2026-12-07T02:23:44+00:00",
+  "message": "Playwright found no valid m3u8 requests"
 }
