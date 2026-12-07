@@ -2,7 +2,7 @@
 """Resolve configured public/authorized live sources and publish static API files."""
 from __future__ import annotations
 import hashlib, json, os, re, sys, time
-import urllib.parse  # 【新增】用于解密 URL 参数
+import urllib.parse  # 用于解密 URL 参数
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -35,26 +35,79 @@ def looks_like_m3u8(url: str) -> bool:
 
 
 def validate_stream(url: str) -> tuple[bool, str]:
-    """校验链接是否有效"""
+    """
+    【根源级校验】不仅校验 m3u8，还真实请求第一个 TS 切片，检查数据包是否损坏！
+    """
     try:
-        req_headers = {}
-        if "cctv" in url or "kcdnvip" in url or "cntv" in url:
-            req_headers["Referer"] = "https://tv.cctv.com/"
-            req_headers["Origin"] = "https://tv.cctv.com"
+        req_headers = {
+            "User-Agent": HEADERS["User-Agent"],
+            "Referer": "https://tv.cctv.com/",
+            "Origin": "https://tv.cctv.com"
+        }
+        
+        # 1. 先请求 m3u8 主播放列表
+        r = SESSION.get(url, headers=req_headers, timeout=TIMEOUT, stream=True)
+        if r.status_code != 200:
+            return False, f"m3u8 HTTP {r.status_code}"
             
-        r = SESSION.get(url, headers=req_headers, timeout=TIMEOUT, stream=True, allow_redirects=True)
-        try:
-            if r.status_code != 200:
-                return False, f"HTTP {r.status_code}"
-            chunk = next(r.iter_content(4096), b"")
-            text = chunk.decode("utf-8", "ignore").lstrip("\ufeff\r\n \t")
-            if "#EXTM3U" not in text[:1024]:
-                return False, "response is not an HLS playlist"
-            return True, "ok"
-        finally:
-            r.close()
-    except requests.RequestException as exc:
-        return False, str(exc)[:240]
+        chunk = next(r.iter_content(8192), b"")
+        text = chunk.decode("utf-8", "ignore").lstrip("\ufeff\r\n \t")
+        r.close()
+        
+        if "#EXTM3U" not in text[:1024]:
+            return False, "response is not an HLS playlist"
+
+        # 2. 解析出 TS 切片的真实地址 (兼容主m3u8和子m3u8)
+        base_url = url.rsplit('/', 1)[0] + '/'
+        ts_url = None
+        sub_m3u8 = None
+        
+        for line in text.splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                target = line if line.startswith("http") else urljoin(base_url, line)
+                if ".ts" in target:
+                    ts_url = target
+                    break
+                elif ".m3u8" in target and not sub_m3u8:
+                    sub_m3u8 = target
+
+        # 如果是主播放列表，需要再进一层去拿 TS 切片
+        if not ts_url and sub_m3u8:
+            r2 = SESSION.get(sub_m3u8, headers=req_headers, timeout=TIMEOUT, stream=True)
+            text2 = next(r2.iter_content(8192), b"").decode("utf-8", "ignore")
+            r2.close()
+            sub_base = sub_m3u8.rsplit('/', 1)[0] + '/'
+            for line in text2.splitlines():
+                line = line.strip()
+                if line and not line.startswith("#") and ".ts" in line:
+                    ts_url = line if line.startswith("http") else urljoin(sub_base, line)
+                    break
+                    
+        if not ts_url:
+            return False, "no TS segment found in m3u8"
+
+        # 3. 【核心破解】真实请求这个 TS 切片，检查它的物理大小和头部特征
+        # 使用 Range 头只请求前 1024 字节，速度极快
+        req_headers["Range"] = "bytes=0-1023"
+        tr = SESSION.get(ts_url, headers=req_headers, timeout=TIMEOUT)
+        if tr.status_code not in (200, 206):
+            return False, f"TS segment HTTP {tr.status_code}"
+            
+        ts_data = tr.content
+        tr.close()
+        
+        # 央视的假流（花屏流）通常非常小，或者不符合 TS 格式
+        if len(ts_data) < 100: 
+            return False, "TS segment is too small (fake stream)"
+            
+        # 正常 TS 数据包以 0x47 开头
+        if ts_data[0] != 0x47:
+            return False, "TS segment header is corrupt (fake stream)"
+
+        return True, "ok"
+    except Exception as exc:
+        return False, str(exc)[:120]
 
 
 def extract_candidates(text: str, base_url: str) -> list[str]:
@@ -89,17 +142,14 @@ def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
             )
             page = context.new_page()
             
-            # 【核心升级】监听响应，如果是统计接口，直接从中解密提取真链接！
             def handle_response(response):
                 url = response.url
                 if ".m3u8" in url:
                     if "p.data.cctv.com" in url:
-                        # 提取 gokey 参数里的 streamUrl
                         parsed = urllib.parse.urlparse(url)
                         query_params = urllib.parse.parse_qs(parsed.query)
                         gokey = query_params.get('gokey', [''])[0]
                         if gokey:
-                            # gokey 是 URL 编码过的，先解码，再当作普通 URL 参数解析
                             decoded_gokey = urllib.parse.unquote(gokey)
                             gokey_dict = urllib.parse.parse_qs(decoded_gokey)
                             real_url = gokey_dict.get('streamUrl', [None])[0]
@@ -114,11 +164,10 @@ def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
             
             try:
                 page.goto(page_url, wait_until="domcontentloaded", timeout=15000)
-            except Exception as e:
+            except Exception:
                 print(f"[DEBUG] Page goto timeout, but continuing...")
                 
-            # 【修改点】多等 3 秒（总共等 8 秒），给加载慢的频道一点机会
-            page.wait_for_timeout(8000)
+            page.wait_for_timeout(6000)
             
     except Exception as exc:
         print(f"[DEBUG] Playwright error: {exc}")
@@ -132,15 +181,18 @@ def resolve_cctv_with_playwright(channel: dict) -> tuple[str | None, str]:
 
     # 去重
     m3u8_urls = list(dict.fromkeys(m3u8_urls))
-    print(f"[DEBUG] Total intercepted valid m3u8 URLs: {len(m3u8_urls)}")
+    print(f"[DEBUG] Total intercepted m3u8 URLs: {len(m3u8_urls)}")
     
-    if m3u8_urls:
-        # 优先挑选包含 index.m3u8 或 main.m3u8 的纯净视频流主播放列表
-        for url in m3u8_urls:
-            if "index.m3u8" in url or "main.m3u8" in url:
+    # 【核心破解】挨个去真实校验，遇到假流立刻换下一个，直到找到真流为止！
+    for url in m3u8_urls:
+        if "index.m3u8" in url or "main.m3u8" in url or "playlist.m3u8" in url:
+            print(f"[DEBUG] Validating real stream: {url[:80]}...")
+            ok, reason = validate_stream(url)
+            if ok:
+                print(f"[DEBUG] Validation SUCCESS!")
                 return url, "ok"
-        # 如果没找到，随便返回第一个拦截到的
-        return m3u8_urls[0], "ok"
+            else:
+                print(f"[DEBUG] Dropped fake stream! Reason: {reason}")
             
     return None, "Playwright found no valid m3u8 requests"
 
@@ -189,7 +241,6 @@ def main() -> int:
         url, error = None, "unsupported channel kind"
         try:
             if channel.get("kind") == "cctv_page":
-                # 改用 Playwright 处理
                 url, error = resolve_cctv_with_playwright(channel)
             elif channel.get("kind") == "direct":
                 candidate = channel.get("url", "")
