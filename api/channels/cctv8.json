@@ -3,9 +3,9 @@
   "name": "CCTV-8 电视剧",
   "group": "央视",
   "type": "m3u8",
-  "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv8_1/index.m3u8?b=200-1200",
+  "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv8_1/index.m3u8?b=200-1200",
   "status": "ok",
   "source_page": "https://tv.cctv.com/live/cctv8/m/index.shtml",
-  "updated_at": "2026-12-08T10:37:40+00:00",
+  "updated_at": "2026-12-08T23:26:38+00:00",
   "message": "ok"
 }
