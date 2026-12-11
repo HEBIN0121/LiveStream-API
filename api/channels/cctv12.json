@@ -3,9 +3,9 @@
   "name": "CCTV-12 社会与法",
   "group": "央视",
   "type": "m3u8",
-  "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv12_1/index.m3u8?b=200-2100",
+  "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv12_1/index.m3u8?b=200-2100",
   "status": "ok",
   "source_page": "https://tv.cctv.com/live/cctv12/m/index.shtml",
-  "updated_at": "2026-12-10T22:20:47+00:00",
+  "updated_at": "2026-12-11T14:38:28+00:00",
   "message": "ok"
 }

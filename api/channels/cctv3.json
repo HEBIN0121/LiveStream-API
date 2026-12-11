@@ -3,9 +3,9 @@
   "name": "CCTV-3 综艺",
   "group": "央视",
   "type": "m3u8",
-  "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv3_1/index.m3u8?b=200-1200",
+  "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv3_1/index.m3u8?b=200-1200",
   "status": "ok",
   "source_page": "https://tv.cctv.com/live/cctv3/m/index.shtml",
-  "updated_at": "2026-12-10T22:18:50+00:00",
+  "updated_at": "2026-12-11T14:36:17+00:00",
   "message": "ok"
 }
