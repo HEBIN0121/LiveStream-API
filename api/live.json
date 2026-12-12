@@ -1,6 +1,6 @@
 {
   "code": 200,
-  "updated_at": "2026-12-11T14:39:43+00:00",
+  "updated_at": "2026-12-12T09:23:17+00:00",
   "count": 18,
   "channels": [
     {
@@ -11,7 +11,7 @@
       "url": "https://ldncctvwbcdkshw.v.kcdnvip.com/ldncctvwbcd/cdrmldcctv1_1/index.m3u8?b=200-2100",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv1/m/index.shtml",
-      "updated_at": "2026-12-11T14:35:51+00:00",
+      "updated_at": "2026-12-12T09:19:22+00:00",
       "message": "ok"
     },
     {
@@ -22,7 +22,7 @@
       "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv2_1/index.m3u8?b=200-2100",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv2/m/index.shtml",
-      "updated_at": "2026-12-11T14:36:04+00:00",
+      "updated_at": "2026-12-12T09:19:35+00:00",
       "message": "ok"
     },
     {
@@ -30,10 +30,10 @@
       "name": "CCTV-3 综艺",
       "group": "央视",
       "type": "m3u8",
-      "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv3_1/index.m3u8?b=200-1200",
+      "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv3_1/index.m3u8?b=200-1200",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv3/m/index.shtml",
-      "updated_at": "2026-12-11T14:36:17+00:00",
+      "updated_at": "2026-12-12T09:19:48+00:00",
       "message": "ok"
     },
     {
@@ -41,10 +41,10 @@
       "name": "CCTV-4 中文国际",
       "group": "央视",
       "type": "m3u8",
-      "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv4_1/index.m3u8?b=200-2100",
+      "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv4_1/index.m3u8?b=200-2100",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv4/m/index.shtml",
-      "updated_at": "2026-12-11T14:36:28+00:00",
+      "updated_at": "2026-12-12T09:19:59+00:00",
       "message": "ok"
     },
     {
@@ -55,7 +55,7 @@
       "url": "https://ldcctvwbcdbyte.volcfcdn.com/ldcctvwbcd/cdrmldcctv5_1/index.m3u8?b=200-2100",
       "status": "stale",
       "source_page": "https://tv.cctv.com/live/cctv5/m/index.shtml",
-      "updated_at": "2026-12-11T14:36:40+00:00",
+      "updated_at": "2026-12-12T09:20:14+00:00",
       "message": "Playwright found no valid m3u8 requests"
     },
     {
@@ -66,7 +66,7 @@
       "url": "https://hlslive1-byte-w4.volcfcdn.com/live/hls_cdrm/enc1/av1/cctv5plus/main.m3u8?b=200-2100",
       "status": "stale",
       "source_page": "https://tv.cctv.com/live/cctv5plus/m/index.shtml",
-      "updated_at": "2026-12-11T14:36:54+00:00",
+      "updated_at": "2026-12-12T09:20:26+00:00",
       "message": "Playwright found no valid m3u8 requests"
     },
     {
@@ -74,10 +74,10 @@
       "name": "CCTV-6 电影",
       "group": "央视",
       "type": "m3u8",
-      "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv6_1/index.m3u8?b=200-1200",
+      "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv6_1/index.m3u8?b=200-1200",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv6/m/index.shtml",
-      "updated_at": "2026-12-11T14:37:08+00:00",
+      "updated_at": "2026-12-12T09:20:39+00:00",
       "message": "ok"
     },
     {
@@ -85,10 +85,10 @@
       "name": "CCTV-7 国防军事",
       "group": "央视",
       "type": "m3u8",
-      "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv7_1/index.m3u8?b=200-2100",
+      "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv7_1/index.m3u8?b=200-2100",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv7/m/index.shtml",
-      "updated_at": "2026-12-11T14:37:21+00:00",
+      "updated_at": "2026-12-12T09:20:51+00:00",
       "message": "ok"
     },
     {
@@ -96,10 +96,10 @@
       "name": "CCTV-8 电视剧",
       "group": "央视",
       "type": "m3u8",
-      "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv8_1/index.m3u8?b=200-1200",
+      "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv8_1/index.m3u8?b=200-1200",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv8/m/index.shtml",
-      "updated_at": "2026-12-11T14:37:34+00:00",
+      "updated_at": "2026-12-12T09:21:06+00:00",
       "message": "ok"
     },
     {
@@ -110,7 +110,7 @@
       "url": null,
       "status": "error",
       "source_page": "https://tv.cctv.com/live/cctv9/m/index.shtml",
-      "updated_at": "2026-12-11T14:37:49+00:00",
+      "updated_at": "2026-12-12T09:21:24+00:00",
       "message": "Playwright found no valid m3u8 requests"
     },
     {
@@ -121,7 +121,7 @@
       "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv10_1/index.m3u8?b=200-2100",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv10/m/index.shtml",
-      "updated_at": "2026-12-11T14:38:01+00:00",
+      "updated_at": "2026-12-12T09:21:38+00:00",
       "message": "ok"
     },
     {
@@ -129,10 +129,10 @@
       "name": "CCTV-11 戏曲",
       "group": "央视",
       "type": "m3u8",
-      "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv11_1/index.m3u8?b=200-2100",
+      "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv11_1/index.m3u8?b=200-2100",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv11/m/index.shtml",
-      "updated_at": "2026-12-11T14:38:15+00:00",
+      "updated_at": "2026-12-12T09:21:50+00:00",
       "message": "ok"
     },
     {
@@ -143,7 +143,7 @@
       "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv12_1/index.m3u8?b=200-2100",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv12/m/index.shtml",
-      "updated_at": "2026-12-11T14:38:28+00:00",
+      "updated_at": "2026-12-12T09:22:03+00:00",
       "message": "ok"
     },
     {
@@ -151,10 +151,10 @@
       "name": "CCTV-13 新闻",
       "group": "央视",
       "type": "m3u8",
-      "url": "https://ldncctvwbcdcnchw.v.cdn20.com/ldncctvwbcd/cdrmldcctv13_1/index.m3u8?b=200-2100",
+      "url": "https://ldncctvwbcdkshw.v.kcdnvip.com/ldncctvwbcd/cdrmldcctv13_1/index.m3u8?b=200-2100",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv13/m/index.shtml",
-      "updated_at": "2026-12-11T14:38:41+00:00",
+      "updated_at": "2026-12-12T09:22:17+00:00",
       "message": "ok"
     },
     {
@@ -165,7 +165,7 @@
       "url": null,
       "status": "error",
       "source_page": "https://tv.cctv.com/live/cctv14/m/index.shtml",
-      "updated_at": "2026-12-11T14:39:03+00:00",
+      "updated_at": "2026-12-12T09:22:35+00:00",
       "message": "Playwright found no valid m3u8 requests"
     },
     {
@@ -173,10 +173,10 @@
       "name": "CCTV-15 音乐",
       "group": "央视",
       "type": "m3u8",
-      "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv15_1/index.m3u8?b=200-2100",
+      "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv15_1/index.m3u8?b=200-2100",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv15/m/index.shtml",
-      "updated_at": "2026-12-11T14:39:16+00:00",
+      "updated_at": "2026-12-12T09:22:48+00:00",
       "message": "ok"
     },
     {
@@ -187,7 +187,7 @@
       "url": "https://hlslive1-byte-w4.volcfcdn.com/live/hls_cdrm/enc1/av1/cctv16/main.m3u8?b=200-2100",
       "status": "stale",
       "source_page": "https://tv.cctv.com/live/cctv16/m/index.shtml",
-      "updated_at": "2026-12-11T14:39:30+00:00",
+      "updated_at": "2026-12-12T09:23:00+00:00",
       "message": "Playwright found no valid m3u8 requests"
     },
     {
@@ -195,10 +195,10 @@
       "name": "CCTV-17 农业农村",
       "group": "央视",
       "type": "m3u8",
-      "url": "https://ldocctvwbcdcnchw.v.cdn20.com/ldocctvwbcd/cdrmldcctv17_1/index.m3u8?b=200-2100",
+      "url": "https://ldocctvwbcdkshw.v.kcdnvip.com/ldocctvwbcd/cdrmldcctv17_1/index.m3u8?b=200-2100",
       "status": "ok",
       "source_page": "https://tv.cctv.com/live/cctv17/m/index.shtml",
-      "updated_at": "2026-12-11T14:39:43+00:00",
+      "updated_at": "2026-12-12T09:23:17+00:00",
       "message": "ok"
     }
   ]
